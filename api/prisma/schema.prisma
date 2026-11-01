@@ -497,6 +497,7 @@ model client {
   unique_identifier            Int                            @default(autoincrement())
   moh_number                   String?                        @unique(map: "UQ_client_moh_number", where: raw("([moh_number] IS NOT NULL)")) @db.NVarChar(50)
   email                        String?                        @db.NVarChar(100)
+  web_status_id                Int                            @default(0, map: "DF_client_web_status_id")
   client_location_availability client_location_availability[]
   client_price_list            client_price_list[]
 
@@ -7329,6 +7330,7 @@ model web_accounts {
   sequence                   Int                          @default(1, map: "DF__web_accou__seque__62E4EC58")
   parent_id                  Int?
   role                       String?                      @default("USER", map: "DF_web_accounts_role") @db.NVarChar(50)
+  token_version              Int                          @default(1, map: "DF__web_accou__token__1B0CF7B9")
   favorite_items             favorite_items[]
   item_restock_config        item_restock_config[]
   reset_codes                reset_codes?

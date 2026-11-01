@@ -26,14 +26,14 @@ const getPendingClients = async (
 
   const pendingClients = await prisma.client.findMany({
     where: {
-      status_id: {
+      web_status_id: {
         in: statusIds,
       },
     },
     select: {
       client_code: true,
       generator_user_code: true,
-      status_id: true,
+      web_status_id: true,
       description: true,
       email: true,
       latitude: true,
@@ -46,7 +46,7 @@ const getPendingClients = async (
       client.client_code,
       {
         generator_user_code: client.generator_user_code,
-        status_id: client.status_id,
+        web_status_id: client.web_status_id,
         description: client.description,
         email: client.email,
         latitude: client.latitude,
@@ -201,7 +201,7 @@ const getPendingClients = async (
         request_date: client.last_edited,
 
         created_by: clientInfo?.generator_user_code ?? null,
-        status_id: clientInfo?.status_id ?? null,
+        web_status_id: clientInfo?.web_status_id ?? null,
 
         email: client.email,
         phone_number: client.phone_number,
@@ -235,7 +235,7 @@ const rejectClient = async (clientCode: string, userId: string) => {
     },
     select: {
       client_code: true,
-      status_id: true,
+      web_status_id: true,
     },
   });
 
@@ -243,7 +243,7 @@ const rejectClient = async (clientCode: string, userId: string) => {
     throw new Error("Client not found.");
   }
 
-  if (client.status_id !== 7 && client.status_id !== 99) {
+  if (client.web_status_id !== 7 && client.web_status_id !== 99) {
     throw new Error("Client cannot be rejected because it is not pending.");
   }
 
@@ -258,7 +258,7 @@ const rejectClient = async (clientCode: string, userId: string) => {
   });
 
   // Newly created clients are completely removed
-  if (client.status_id === 99) {
+  if (client.web_status_id === 99) {
     await prisma.$executeRaw`
       EXEC dbo.DELETE_PENDING_CLIENT
         @ClientCode = ${clientCode}
@@ -268,24 +268,23 @@ const rejectClient = async (clientCode: string, userId: string) => {
 
     return {
       client_code: clientCode,
-      status_id: 6,
+      web_status_id: 6,
     };
   }
 
   // Existing pending clients are marked as rejected
-  const updatedClient = await prisma.client.update({
-    where: {
-      client_code: clientCode,
-    },
-    data: {
-      status_id: 6,
-      approver_user_code: userId,
-    },
-  });
+  await prisma.$executeRaw`
+    UPDATE dbo.client
+    SET web_status_id = ${6},
+        approver_user_code = ${userId} 
+    WHERE client_code = ${clientCode};
+  `;
 
   await sendClientRejectedEmail(email ?? "", moh_number ?? "");
 
-  return updatedClient;
+  return {
+    client_code: clientCode,
+  };
 };
 
 const acceptClient = async (clientCode: string, userId: string) => {
@@ -297,7 +296,7 @@ const acceptClient = async (clientCode: string, userId: string) => {
       },
       select: {
         client_code: true,
-        status_id: true,
+        web_status_id: true,
         erp_client_code: true,
       },
     });
@@ -306,7 +305,7 @@ const acceptClient = async (clientCode: string, userId: string) => {
       throw new Error("Client not found.");
     }
 
-    if (client.status_id !== 7 && client.status_id !== 99) {
+    if (client.web_status_id !== 7 && client.web_status_id !== 99) {
       throw new Error("Client cannot be accepted because it is not pending.");
     }
 
@@ -333,24 +332,18 @@ const acceptClient = async (clientCode: string, userId: string) => {
     }
 
     // Update client
-    const updatedClient = await tx.client.update({
-      where: {
-        client_code: clientCode,
-      },
-      data: {
-        description: pendingClient.description,
-        email: pendingClient.email,
-        status_id: 5,
-        approver_user_code: userId,
-        approval_date: new Date(),
-        ...(pendingClient.latitude != null && {
-          latitude: pendingClient.latitude,
-        }),
-        ...(pendingClient.longitude != null && {
-          longitude: pendingClient.longitude,
-        }),
-      },
-    });
+    await tx.$queryRaw<any[]>`
+      UPDATE dbo.client
+      SET
+        description         = ${pendingClient.description},
+        email               = ${pendingClient.email},
+        web_status_id       = ${5},
+        approver_user_code  = ${userId},
+        approval_date       = ${new Date()},
+        latitude            = ${pendingClient.latitude ?? null},
+        longitude           = ${pendingClient.longitude ?? null}
+      WHERE client_code = ${clientCode};
+    `;
 
     // Update phone number
     let propertyId = 1;
@@ -519,7 +512,6 @@ const acceptClient = async (clientCode: string, userId: string) => {
     });
 
     return {
-      client: updatedClient,
       email: pendingClient.email ?? "",
       description: pendingClient.description,
       setupToken,
@@ -528,7 +520,9 @@ const acceptClient = async (clientCode: string, userId: string) => {
 
   await sendClientAcceptedEmail(result.email, clientCode, result.setupToken);
 
-  return result.client;
+  return {
+    clientCode,
+  };
 };
 
 export { getPendingClients, rejectClient, acceptClient };

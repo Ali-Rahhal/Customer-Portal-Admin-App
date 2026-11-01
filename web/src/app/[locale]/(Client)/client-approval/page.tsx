@@ -42,7 +42,7 @@ interface PendingClient {
   name: string;
   request_date: string;
   created_by: string;
-  status_id: number;
+  web_status_id: number;
 
   email: string | null;
   phone_number: string | null;
@@ -313,7 +313,7 @@ export default function ClientApprovalPage() {
               </p>
 
               {/* Client type filter */}
-              <Select
+              {/* <Select
                 size="sm"
                 aria-label={t("clientType")}
                 selectedKeys={[statusFilter]}
@@ -336,7 +336,7 @@ export default function ClientApprovalPage() {
                 <SelectItem key="known">{t("knownClients")}</SelectItem>
 
                 <SelectItem key="unknown">{t("unknownClients")}</SelectItem>
-              </Select>
+              </Select> */}
 
               <Button
                 size="sm"
@@ -407,7 +407,7 @@ export default function ClientApprovalPage() {
                 <TableRow
                   key={client.client_code}
                   className={
-                    client.status_id === 99 ? "bg-warning-50" : undefined
+                    client.web_status_id === 99 ? "bg-warning-50" : undefined
                   }
                 >
                   {/* Code */}
@@ -610,7 +610,7 @@ export default function ClientApprovalPage() {
               <Card
                 key={client.client_code}
                 className={
-                  client.status_id === 99
+                  client.web_status_id === 99
                     ? "border-2 border-warning-200 bg-warning-50 p-3"
                     : "p-3"
                 }
@@ -627,7 +627,7 @@ export default function ClientApprovalPage() {
                       </p>
                     </div>
 
-                    {client.status_id === 99 && (
+                    {client.web_status_id === 99 && (
                       <span className="shrink-0 rounded-full bg-warning-100 px-2 py-0.5 text-[10px] font-medium text-warning-700">
                         {t("unknown")}
                       </span>
@@ -758,7 +758,7 @@ export default function ClientApprovalPage() {
                   <h3 className="text-lg font-semibold">{t("approve")}</h3>
 
                   <p className="mt-1 text-sm font-normal text-default-500">
-                    {selectedClient.status_id === 99
+                    {selectedClient.web_status_id === 99
                       ? t("newClientDetails")
                       : t("compareClientDetails")}
                   </p>
@@ -769,7 +769,7 @@ export default function ClientApprovalPage() {
                 {/* =====================================================
               STATUS 99 - NEW CLIENT
           ===================================================== */}
-                {selectedClient.status_id === 99 ? (
+                {selectedClient.web_status_id === 99 ? (
                   <div className="space-y-5">
                     <SectionTitle title={t("clientInfo")} />
 
