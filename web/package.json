@@ -1,6 +1,6 @@
 {
   "name": "CustomerPortalAdminApp_Web",
-  "version": "02.11.2026-0.0.8",
+  "version": "17.12.2026-0.0.9",
   "private": true,
   "scripts": {
     "dev": "next dev -p 5012",

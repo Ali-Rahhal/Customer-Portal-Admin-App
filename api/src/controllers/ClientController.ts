@@ -111,22 +111,48 @@ const getPendingClients = async (
   // ---------------------------------------------------------
   // Get DB client region
   // ---------------------------------------------------------
-
-  const clientRegions = await prisma.client_address.findMany({
-    where: {
-      client_code: {
-        in: clients.map((client) => client.client_code),
+  let clientRegions = null;
+  let regionMap = null;
+  if (process.env.DEFAULT_COMPANY === "SADCO") {
+    clientRegions = await prisma.client_property.findMany({
+      where: {
+        client_code: {
+          in: clients.map((client) => client.client_code),
+        },
+        property_id: 15,
       },
-    },
-    select: {
-      client_code: true,
-      address_code: true,
-    },
-  });
+      select: {
+        client_code: true,
+        description: true,
+      },
+    });
 
-  const regionMap = new Map(
-    clientRegions.map((address) => [address.client_code, address.address_code]),
-  );
+    regionMap = new Map(
+      clientRegions.map((property) => [
+        property.client_code,
+        property.description,
+      ]),
+    );
+  } else {
+    clientRegions = await prisma.client_address.findMany({
+      where: {
+        client_code: {
+          in: clients.map((client) => client.client_code),
+        },
+      },
+      select: {
+        client_code: true,
+        address_code: true,
+      },
+    });
+
+    regionMap = new Map(
+      clientRegions.map((address) => [
+        address.client_code,
+        address.address_code,
+      ]),
+    );
+  }
 
   // ---------------------------------------------------------
   // Get DB client phone
@@ -164,7 +190,7 @@ const getPendingClients = async (
 
   propertyId = 2;
   if (process.env.DEFAULT_COMPANY === "SADCO") {
-    propertyId = 15;
+    propertyId = 10;
   }
 
   const clientAddresses = await prisma.client_property.findMany({
@@ -335,7 +361,6 @@ const acceptClient = async (clientCode: string, userId: string) => {
     await tx.$queryRaw<any[]>`
       UPDATE dbo.client
       SET
-        description         = ${pendingClient.description},
         email               = ${pendingClient.email},
         web_status_id       = ${5},
         approver_user_code  = ${userId},
@@ -364,7 +389,6 @@ const acceptClient = async (clientCode: string, userId: string) => {
         },
         data: {
           description: pendingClient.phone_number,
-          alt_description: pendingClient.phone_number,
         },
       });
     } else {
@@ -373,7 +397,6 @@ const acceptClient = async (clientCode: string, userId: string) => {
           client_code: clientCode,
           property_id: propertyId,
           description: pendingClient.phone_number,
-          alt_description: pendingClient.phone_number,
         },
       });
     }
@@ -381,7 +404,7 @@ const acceptClient = async (clientCode: string, userId: string) => {
     // Update address
     propertyId = 2;
     if (process.env.DEFAULT_COMPANY === "SADCO") {
-      propertyId = 15;
+      propertyId = 10;
     }
     const clientAddress = await tx.client_property.findFirst({
       where: {
@@ -397,7 +420,6 @@ const acceptClient = async (clientCode: string, userId: string) => {
         },
         data: {
           description: pendingClient.address,
-          alt_description: pendingClient.address,
         },
       });
     } else {
@@ -406,32 +428,60 @@ const acceptClient = async (clientCode: string, userId: string) => {
           client_code: clientCode,
           property_id: propertyId,
           description: pendingClient.address,
-          alt_description: pendingClient.address,
         },
       });
     }
 
     //update region
-    const clientRegion = await tx.client_address.findFirst({
-      where: {
-        client_code: clientCode,
-      },
-      select: {
-        client_address_id: true,
-      },
-    });
-
-    if (clientRegion) {
-      await tx.client_address.update({
+    let clientRegion = null;
+    if (process.env.DEFAULT_COMPANY === "SADCO") {
+      clientRegion = await tx.client_property.findFirst({
         where: {
-          client_address_id: clientRegion.client_address_id,
-        },
-        data: {
-          ...(pendingClient.region != null && {
-            address_code: pendingClient.region,
-          }),
+          client_code: clientCode,
+          property_id: 15,
         },
       });
+      if (clientRegion) {
+        await tx.client_property.updateMany({
+          where: {
+            client_code: clientCode,
+            property_id: 15,
+          },
+          data: {
+            description: pendingClient.region,
+          },
+        });
+      } else {
+        await tx.client_property.create({
+          data: {
+            client_code: clientCode,
+            property_id: 15,
+            description: pendingClient.region,
+          },
+        });
+      }
+    } else {
+      clientRegion = await tx.client_address.findFirst({
+        where: {
+          client_code: clientCode,
+        },
+        select: {
+          client_address_id: true,
+        },
+      });
+
+      if (clientRegion) {
+        await tx.client_address.update({
+          where: {
+            client_address_id: clientRegion.client_address_id,
+          },
+          data: {
+            ...(pendingClient.region != null && {
+              address_code: pendingClient.region,
+            }),
+          },
+        });
+      }
     }
 
     // Check if web account already exists
